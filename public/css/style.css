@@ -312,13 +312,6 @@ input[type="file"] {
   margin-bottom: var(--spacing-md);
 }
 
-.assignment-filter {
-  display: inline-flex;
-  gap: var(--spacing-xs);
-  align-items: center;
-  margin-left: var(--spacing-md);
-}
-
 @media (max-width: 760px) {
   .program-assignment-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -304,10 +304,6 @@ async function loadContactData() {
       url += `&search=${encodeURIComponent(currentSearch)}`;
     }
 
-    if (document.getElementById("unassignedFilter").checked) {
-      url += "&unassigned=true";
-    }
-
     const response = await fetch(url);
     const data = await response.json();
     if (sequence !== contactLoadSequence) return;
@@ -737,7 +733,6 @@ function setupEventListeners() {
 
   searchBtn.addEventListener("click", performSearch);
   clearSearchBtn.addEventListener("click", clearSearch);
-  document.getElementById("unassignedFilter").addEventListener("change", performSearch);
 
   // Debounced search on typing
   searchInput.addEventListener("input", function () {

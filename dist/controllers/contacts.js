@@ -1,4 +1,3 @@
-import { Brackets } from "typeorm";
 import { Contact } from "../entities/Contact.js";
 import { ResponseBuilder } from "../utils/response.js";
 import { validateContactData } from "../utils/contactValidator.js";
@@ -37,28 +36,19 @@ export class ContactsController {
             // Apply search across all columns if search term is provided
             if (search) {
                 const searchParam = `%${search}%`;
-                queryBuilder.andWhere(new Brackets((searchQuery) => {
-                    searchQuery
-                        .where("CAST(contact.contact_id AS TEXT) LIKE :search")
-                        .orWhere("contact.first_name LIKE :search")
-                        .orWhere("contact.last_name LIKE :search")
-                        .orWhere("contact.client_id LIKE :search")
-                        .orWhere("contact.client_name LIKE :search")
-                        .orWhere("contact.email_address LIKE :search")
-                        .orWhere("CAST(contact.law_firm_id AS TEXT) LIKE :search")
-                        .orWhere("contact.law_firm_name LIKE :search")
-                        .orWhere("EXISTS (SELECT 1 FROM json_each(contact.program_assignments) AS assignment " +
-                        "WHERE json_extract(assignment.value, '$.program') LIKE :search " +
-                        "OR json_extract(assignment.value, '$.firm_name') LIKE :search " +
-                        "OR json_extract(assignment.value, '$.firm_ids') LIKE :search)");
-                }), { search: searchParam });
-            }
-            if (req.query.unassigned === "true") {
-                queryBuilder.andWhere(new Brackets((assignmentsQuery) => {
-                    assignmentsQuery
-                        .where("contact.program_assignments IS NULL")
-                        .orWhere("contact.program_assignments = :empty", { empty: "[]" });
-                }));
+                queryBuilder
+                    .where("CAST(contact.contact_id AS TEXT) LIKE :search", { search: searchParam })
+                    .orWhere("contact.first_name LIKE :search")
+                    .orWhere("contact.last_name LIKE :search")
+                    .orWhere("contact.client_id LIKE :search")
+                    .orWhere("contact.client_name LIKE :search")
+                    .orWhere("contact.email_address LIKE :search")
+                    .orWhere("CAST(contact.law_firm_id AS TEXT) LIKE :search")
+                    .orWhere("contact.law_firm_name LIKE :search")
+                    .orWhere("EXISTS (SELECT 1 FROM json_each(contact.program_assignments) AS assignment " +
+                    "WHERE json_extract(assignment.value, '$.program') LIKE :search " +
+                    "OR json_extract(assignment.value, '$.firm_name') LIKE :search " +
+                    "OR json_extract(assignment.value, '$.firm_ids') LIKE :search)");
             }
             // Get total count
             const totalCount = await queryBuilder.getCount();
