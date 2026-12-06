@@ -34,6 +34,20 @@ npm start
 
 Open http://localhost:3005 in your browser.
 
+Separate multiple client IDs, client names, or email addresses with semicolons
+in forms and inside CSV cells. For example, `Eaton; Palisades` is two client names.
+
+## Export Workbook
+
+Use **Export Workbook** to download an XLSX for all contacts. A contact with
+**Program Assignments** gets one row per assignment. Other contacts get one row
+using their client name, law firm name, and law firm ID. Use **No program
+assignments** to find contacts that use those fields.
+
+The app builds the workbook in memory using the sheet layout, headings, and
+formatting defined in the code. The four firm tabs list distinct firms from
+current contacts whose program is known.
+
 ## Project Structure
 
 ```

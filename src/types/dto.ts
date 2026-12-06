@@ -1,4 +1,10 @@
-// Data Transfer Objects for API request validation
+import type { WORKBOOK_PROGRAMS } from "../constants.js";
+
+export interface ProgramAssignment {
+  program: (typeof WORKBOOK_PROGRAMS)[number];
+  firm_name: string;
+  firm_ids: string;
+}
 
 export interface CreateContactDto {
   contact_id: number | string;
@@ -7,9 +13,9 @@ export interface CreateContactDto {
   client_id: string;
   client_name: string;
   email_address: string;
-  phone: string;
   law_firm_id: string;
   law_firm_name: string;
+  program_assignments?: ProgramAssignment[];
 }
 
 export interface UpdateContactDto extends CreateContactDto {

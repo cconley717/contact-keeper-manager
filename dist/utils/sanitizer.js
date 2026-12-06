@@ -1,19 +1,20 @@
 import validator from "validator";
 import { VALIDATION } from "../constants.js";
+const LIST_SEPARATOR = "; ";
 /**
- * Sanitize and validate user input to prevent XSS and injection attacks
+ * Normalize and validate contact input before storage
  */
 export class InputSanitizer {
     static parseDelimitedList(value) {
         if (!value)
             return [];
         return value
-            .split(/[;,]/)
+            .split(";")
             .map((entry) => entry.trim())
             .filter((entry) => entry.length > 0);
     }
     /**
-     * Combine two semicolon/comma-delimited lists (e.g., client IDs or client names) into a
+     * Combine two semicolon-delimited lists (e.g., client IDs or client names) into a
      * single deduplicated list, preserving order with existing entries first followed by any
      * new entries not already present.
      */
@@ -30,24 +31,15 @@ export class InputSanitizer {
                 deduped.push(entry);
             }
         }
-        return deduped.join(", ");
+        return deduped.join(LIST_SEPARATOR);
     }
     /**
-     * Sanitize a string by escaping HTML and trimming whitespace
+     * Trim and limit plain text before storage. Escape it when generating HTML.
      */
     static sanitizeString(input) {
         if (!input)
             return "";
-        // Trim whitespace
-        const trimmed = input.trim();
-        if (!trimmed)
-            return "";
-        // Escape HTML to prevent XSS
-        const sanitized = validator.escape(trimmed);
-        // Enforce max length
-        return sanitized.length > VALIDATION.MAX_STRING_LENGTH
-            ? sanitized.substring(0, VALIDATION.MAX_STRING_LENGTH)
-            : sanitized;
+        return input.trim().slice(0, VALIDATION.MAX_STRING_LENGTH);
     }
     /**
      * Sanitize an email address
@@ -68,22 +60,7 @@ export class InputSanitizer {
             }
             normalizedEmails.push(validator.normalizeEmail(normalizedInput) || normalizedInput);
         }
-        return normalizedEmails.join(", ");
-    }
-    /**
-     * Sanitize and validate phone format (#41)
-     */
-    static sanitizePhone(phone) {
-        if (!phone)
-            return "";
-        const phones = this.parseDelimitedList(phone);
-        if (phones.length === 0) {
-            return "";
-        }
-        const cleanedPhones = phones
-            .map((item) => item.replaceAll(/[^\d\s\-()+]/g, "").trim())
-            .filter((item) => item.length > 0);
-        return cleanedPhones.join(", ");
+        return normalizedEmails.join(LIST_SEPARATOR);
     }
     /**
      * Sanitize a string representation of an integer with range validation (#47)
@@ -121,10 +98,9 @@ export class InputSanitizer {
             contact_id: this.sanitizeInteger(data.contact_id),
             first_name: this.sanitizeString(data.first_name),
             last_name: this.sanitizeString(data.last_name),
-            client_id: this.sanitizeString(data.client_id),
-            client_name: this.sanitizeString(data.client_name),
+            client_id: this.sanitizeString(this.parseDelimitedList(data.client_id).join(LIST_SEPARATOR)),
+            client_name: this.sanitizeString(this.parseDelimitedList(data.client_name).join(LIST_SEPARATOR)),
             email_address: this.sanitizeEmail(data.email_address),
-            phone: this.sanitizePhone(data.phone),
             law_firm_id: this.sanitizeString(data.law_firm_id),
             law_firm_name: this.sanitizeString(data.law_firm_name),
         };

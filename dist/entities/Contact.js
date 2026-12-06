@@ -15,9 +15,10 @@ let Contact = class Contact {
     client_id = "";
     client_name = "";
     email_address = "";
-    phone = "";
     law_firm_id = "";
     law_firm_name = "";
+    // Program assignments are optional. Existing contacts may have NULL here.
+    program_assignments;
 };
 __decorate([
     PrimaryColumn("integer"),
@@ -52,17 +53,16 @@ __decorate([
     Index(),
     Column("text", { default: "" }),
     __metadata("design:type", String)
-], Contact.prototype, "phone", void 0);
-__decorate([
-    Index(),
-    Column("text", { default: "" }),
-    __metadata("design:type", String)
 ], Contact.prototype, "law_firm_id", void 0);
 __decorate([
     Index(),
     Column("text", { default: "" }),
     __metadata("design:type", String)
 ], Contact.prototype, "law_firm_name", void 0);
+__decorate([
+    Column("simple-json", { nullable: true }),
+    __metadata("design:type", Object)
+], Contact.prototype, "program_assignments", void 0);
 Contact = __decorate([
     Entity("contacts")
 ], Contact);

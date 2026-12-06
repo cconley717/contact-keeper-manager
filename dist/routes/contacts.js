@@ -9,6 +9,7 @@ export function createContactsRouter(dataSource, upload) {
     router.post("/upload", upload.single("file"), (req, res) => controller.uploadCsv(req, res));
     // GET /api/contacts/download - Download and export CSV file
     router.get("/download", (req, res) => controller.exportCsv(req, res));
+    router.get("/workbook", (req, res) => controller.exportWorkbook(req, res));
     // POST /api/contacts - Add or update a contact
     router.post("/", (req, res) => controller.createContact(req, res));
     // PUT /api/contacts/:id - Update contact by ID

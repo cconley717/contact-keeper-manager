@@ -66,7 +66,6 @@ export class CsvService {
         client_id: record[cols.CLIENT_ID] ?? "",
         client_name: record[cols.CLIENT_NAME] ?? "",
         email_address: record[cols.EMAIL_ADDRESS] ?? "",
-        phone: record[cols.PHONE] ?? "",
         law_firm_id: record[cols.LAW_FIRM_ID] ?? "",
         law_firm_name: record[cols.LAW_FIRM_NAME] ?? "",
       };
@@ -166,7 +165,6 @@ export class CsvService {
       cols.CLIENT_ID,
       cols.CLIENT_NAME,
       cols.EMAIL_ADDRESS,
-      cols.PHONE,
       cols.LAW_FIRM_ID,
       cols.LAW_FIRM_NAME,
     ];
@@ -178,7 +176,6 @@ export class CsvService {
       contact.client_id,
       contact.client_name,
       contact.email_address,
-      contact.phone,
       contact.law_firm_id,
       contact.law_firm_name,
     ]);

@@ -15,6 +15,7 @@ export function createContactsRouter(dataSource: DataSource, upload: Multer) {
 
   // GET /api/contacts/download - Download and export CSV file
   router.get("/download", (req, res) => controller.exportCsv(req, res));
+  router.get("/workbook", (req, res) => controller.exportWorkbook(req, res));
 
   // POST /api/contacts - Add or update a contact
   router.post("/", (req, res) => controller.createContact(req, res));

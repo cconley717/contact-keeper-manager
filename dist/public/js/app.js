@@ -18,7 +18,6 @@ const CONFIG = {
     CLIENT_ID: 130,
     CLIENT_NAME: 220,
     EMAIL_ADDRESS: 220,
-    PHONE: 150,
     LAW_FIRM_ID: 150,
     LAW_FIRM_NAME: 200,
   },
@@ -35,6 +34,7 @@ let currentServerPage = 0;
 let searchDebounceTimer = null;
 let originalContactId = null;
 let gridApi = null;
+let contactLoadSequence = 0;
 
 // ============================================================================
 // UTILITY FUNCTIONS
@@ -55,19 +55,44 @@ function showMessage(elementId, message, type, timeout = CONFIG.MESSAGE_TIMEOUT_
   }, timeout);
 }
 
-function parseCsvList(value) {
+function parseContactList(value) {
   if (!value) {
     return [];
   }
 
   return String(value)
-    .split(/[;,]/)
+    .split(";")
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0);
 }
 
-function normalizeCsvList(value) {
-  return parseCsvList(value).join(", ");
+function normalizeContactList(value) {
+  return parseContactList(value).join("; ");
+}
+
+function addProgramAssignment(editor, assignment) {
+  const row = document.getElementById("programAssignmentRow").content.firstElementChild.cloneNode(true);
+  row.querySelector("[data-assignment-program]").value = assignment?.program ?? "";
+  row.querySelector("[data-assignment-firm]").value = assignment?.firm_name ?? "";
+  row.querySelector("[data-assignment-ids]").value = assignment?.firm_ids ?? "";
+  row.querySelector("[data-remove-assignment]").addEventListener("click", () => row.remove());
+  editor.querySelector("[data-assignment-rows]").appendChild(row);
+  return row;
+}
+
+function setProgramAssignments(editorId, assignments) {
+  const editor = document.getElementById(editorId);
+  editor.querySelector("[data-assignment-rows]").replaceChildren();
+  for (const assignment of assignments ?? []) addProgramAssignment(editor, assignment);
+}
+
+function readProgramAssignments(editorId) {
+  const rows = document.getElementById(editorId).querySelectorAll(".program-assignment-row");
+  return Array.from(rows, (row) => ({
+    program: row.querySelector("[data-assignment-program]").value,
+    firm_name: row.querySelector("[data-assignment-firm]").value.trim(),
+    firm_ids: row.querySelector("[data-assignment-ids]").value.trim(),
+  }));
 }
 
 function getOutputClientIdValue() {
@@ -85,7 +110,7 @@ function setOutputClientFields(clientIdValue) {
   const outputClientId = document.getElementById("outputClientId");
   const outputClientIdSelect = document.getElementById("outputClientIdSelect");
 
-  const clientIds = parseCsvList(clientIdValue);
+  const clientIds = parseContactList(clientIdValue);
 
   outputClientIdSelect.innerHTML = "";
 
@@ -181,13 +206,6 @@ function createGridColumnDefs() {
       sortable: true,
     },
     {
-      field: "phone",
-      headerName: "Phone",
-      width: CONFIG.COLUMN_WIDTHS.PHONE,
-      filter: true,
-      sortable: true,
-    },
-    {
       field: "law_firm_id",
       headerName: "Law Firm ID",
       width: CONFIG.COLUMN_WIDTHS.LAW_FIRM_ID,
@@ -200,6 +218,14 @@ function createGridColumnDefs() {
       width: CONFIG.COLUMN_WIDTHS.LAW_FIRM_NAME,
       filter: true,
       sortable: true,
+    },
+    {
+      colId: "program_assignments",
+      headerName: "Programs",
+      width: 220,
+      valueGetter: ({ data }) => data?.program_assignments?.map(({ program }) => program).join(", ") ?? "",
+      filter: true,
+      sortable: false,
     },
   ];
 }
@@ -266,6 +292,7 @@ function initializeGrid() {
  * Load contact data from server with pagination and sorting
  */
 async function loadContactData() {
+  const sequence = ++contactLoadSequence;
   try {
     let url = `/api/contacts?page=${currentServerPage}&pageSize=${CONFIG.PAGE_SIZE}`;
 
@@ -277,10 +304,20 @@ async function loadContactData() {
       url += `&search=${encodeURIComponent(currentSearch)}`;
     }
 
+    if (document.getElementById("unassignedFilter").checked) {
+      url += "&unassigned=true";
+    }
+
     const response = await fetch(url);
     const data = await response.json();
+    if (sequence !== contactLoadSequence) return;
 
     totalRowCount = data.totalCount;
+    const lastPage = Math.max(0, Math.ceil(totalRowCount / CONFIG.PAGE_SIZE) - 1);
+    if (currentServerPage > lastPage) {
+      currentServerPage = lastPage;
+      return loadContactData();
+    }
     gridApi.setGridOption("rowData", data.data);
     gridApi.setGridOption("pagination", false);
 
@@ -375,9 +412,9 @@ function clearContactForm() {
   document.getElementById("newClientId").value = "";
   document.getElementById("newClientName").value = "";
   document.getElementById("newEmail").value = "";
-  document.getElementById("newPhone").value = "";
   document.getElementById("newLawFirmId").value = "";
   document.getElementById("newLawFirmName").value = "";
+  setProgramAssignments("newProgramAssignments", []);
 }
 
 // ============================================================================
@@ -396,9 +433,9 @@ function openUpdateModal(contactData) {
   document.getElementById("updateClientId").value = contactData.client_id || "";
   document.getElementById("updateClientName").value = contactData.client_name || "";
   document.getElementById("updateEmail").value = contactData.email_address || "";
-  document.getElementById("updatePhone").value = contactData.phone || "";
   document.getElementById("updateLawFirmId").value = contactData.law_firm_id || "";
   document.getElementById("updateLawFirmName").value = contactData.law_firm_name || "";
+  setProgramAssignments("updateProgramAssignments", contactData.program_assignments);
 
   document.getElementById("updateModal").classList.add("modal--visible");
 }
@@ -419,12 +456,12 @@ async function saveUpdatedContact() {
     contact_id: document.getElementById("updateContactId").value.trim(),
     first_name: document.getElementById("updateFirstName").value.trim(),
     last_name: document.getElementById("updateLastName").value.trim(),
-    client_id: normalizeCsvList(document.getElementById("updateClientId").value),
-    client_name: normalizeCsvList(document.getElementById("updateClientName").value),
-    email_address: normalizeCsvList(document.getElementById("updateEmail").value),
-    phone: normalizeCsvList(document.getElementById("updatePhone").value),
+    client_id: normalizeContactList(document.getElementById("updateClientId").value),
+    client_name: normalizeContactList(document.getElementById("updateClientName").value),
+    email_address: normalizeContactList(document.getElementById("updateEmail").value),
     law_firm_id: document.getElementById("updateLawFirmId").value.trim(),
     law_firm_name: document.getElementById("updateLawFirmName").value.trim(),
+    program_assignments: readProgramAssignments("updateProgramAssignments"),
   };
 
   // Validation
@@ -468,8 +505,8 @@ function clearSearch() {
  * Update pagination display
  */
 function updatePaginationDisplay() {
-  const totalPages = Math.ceil(totalRowCount / CONFIG.PAGE_SIZE);
-  const startRow = currentServerPage * CONFIG.PAGE_SIZE + 1;
+  const totalPages = Math.max(1, Math.ceil(totalRowCount / CONFIG.PAGE_SIZE));
+  const startRow = totalRowCount === 0 ? 0 : currentServerPage * CONFIG.PAGE_SIZE + 1;
   const endRow = Math.min((currentServerPage + 1) * CONFIG.PAGE_SIZE, totalRowCount);
 
   const paginationHtml = `
@@ -556,18 +593,16 @@ async function handleCsvUpload(file) {
 }
 
 /**
- * Handle CSV file download
+ * Download the CSV or the program assignment workbook.
  */
-async function handleCsvDownload() {
-  const downloadBtn = document.getElementById("downloadBtn");
+async function handleContactDownload(downloadBtn, workbook = false) {
+  const originalLabel = downloadBtn.textContent;
 
   downloadBtn.disabled = true;
   downloadBtn.textContent = "Downloading...";
 
   try {
-    const response = await fetch("/api/contacts/download", {
-      method: "GET",
-    });
+    const response = await fetch(workbook ? "/api/contacts/workbook" : "/api/contacts/download");
 
     if (!response.ok) {
       let errorMessage = "Failed to download contacts";
@@ -586,7 +621,8 @@ async function handleCsvDownload() {
     const blob = await response.blob();
     const contentDisposition = response.headers.get("content-disposition") || "";
     const filenameMatch = /filename="?([^";]+)"?/i.exec(contentDisposition);
-    const filename = filenameMatch ? filenameMatch[1] : "contacts-export.csv";
+    const fallback = workbook ? "Kitty Gray Firms and Contacts.xlsx" : "contacts-export.csv";
+    const filename = filenameMatch ? filenameMatch[1] : fallback;
 
     const downloadUrl = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -597,19 +633,28 @@ async function handleCsvDownload() {
     link.remove();
     URL.revokeObjectURL(downloadUrl);
 
-    showMessage("downloadMessage", "CSV download completed successfully", "success");
+    if (workbook) {
+      const rows = Number(response.headers.get("x-workbook-row-count"));
+      showMessage("downloadMessage", `Workbook exported with ${rows} rows.`, "success", 10000);
+    } else {
+      showMessage("downloadMessage", "CSV download completed successfully", "success");
+    }
   } catch (error) {
     console.error("Download error:", error);
     showMessage("downloadMessage", "Download failed. Please try again.", "error");
   } finally {
     downloadBtn.disabled = false;
-    downloadBtn.textContent = "Export";
+    downloadBtn.textContent = originalLabel;
   }
 }
 
 // ============================================================================
 // CLIPBOARD OPERATIONS
 // ============================================================================
+
+function escapeHtmlText(value) {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
 
 /**
  * Copy output table to clipboard
@@ -634,51 +679,7 @@ async function copyOutputToClipboard() {
     ).value;
     const message = document.querySelector('.output-section input[data-field="message"]').value;
 
-    // Create HTML table
-    const htmlTable = `
-<table style="border: 1px solid #000; border-collapse: collapse;">
-  <tbody>
-    <tr>
-      <td style="border: 1px solid #000; padding: 4px;">Client ID</td>
-      <td style="border: 1px solid #000; padding: 4px;">${clientId}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid #000; padding: 4px;">Contact ID</td>
-      <td style="border: 1px solid #000; padding: 4px;">${contactId}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid #000; padding: 4px;">Topic</td>
-      <td style="border: 1px solid #000; padding: 4px;">${topic}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid #000; padding: 4px;">Firm ID(s)</td>
-      <td style="border: 1px solid #000; padding: 4px;">${firmId}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid #000; padding: 4px;">Claimant ID(s)</td>
-      <td style="border: 1px solid #000; padding: 4px;">${claimantId}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid #000; padding: 4px;">Inbound/Outbound</td>
-      <td style="border: 1px solid #000; padding: 4px;">${inboundOutbound}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid #000; padding: 4px;">Outreach</td>
-      <td style="border: 1px solid #000; padding: 4px;">${outreach}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid #000; padding: 4px;">Communication Method</td>
-      <td style="border: 1px solid #000; padding: 4px;">${commMethod}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid #000; padding: 4px;">Start of Message:</td>
-      <td style="border: 1px solid #000; padding: 4px;">${message}</td>
-    </tr>
-  </tbody>
-</table>`;
-
-    // Create plain text version
-    const plainText = [
+    const rows = [
       ["Client ID", clientId],
       ["Contact ID", contactId],
       ["Topic", topic],
@@ -688,9 +689,14 @@ async function copyOutputToClipboard() {
       ["Outreach", outreach],
       ["Communication Method", commMethod],
       ["Start of Message:", message],
-    ]
-      .map((row) => row.join("\t"))
-      .join("\n");
+    ];
+
+    const htmlRows = rows.map(([label, value]) => {
+      const cellStyle = "border: 1px solid #000; padding: 4px;";
+      return `<tr><td style="${cellStyle}">${escapeHtmlText(label)}</td><td style="${cellStyle}">${escapeHtmlText(value)}</td></tr>`;
+    });
+    const htmlTable = `<table style="border: 1px solid #000; border-collapse: collapse;"><tbody>${htmlRows.join("")}</tbody></table>`;
+    const plainText = rows.map((row) => row.join("\t")).join("\n");
 
     // Copy to clipboard
     const clipboardItem = new ClipboardItem({
@@ -731,6 +737,7 @@ function setupEventListeners() {
 
   searchBtn.addEventListener("click", performSearch);
   clearSearchBtn.addEventListener("click", clearSearch);
+  document.getElementById("unassignedFilter").addEventListener("change", performSearch);
 
   // Debounced search on typing
   searchInput.addEventListener("input", function () {
@@ -753,6 +760,12 @@ function setupEventListeners() {
   // Collapsible form toggles
   setupCollapsibleToggle("addContactToggle", "addContactForm", "addContactIcon");
 
+  for (const editor of document.querySelectorAll(".program-assignments")) {
+    editor.querySelector("[data-add-assignment]").addEventListener("click", () => {
+      addProgramAssignment(editor).querySelector("[data-assignment-program]").focus();
+    });
+  }
+
   // Add contact button
   const addContactBtn = document.getElementById("addContactBtn");
   addContactBtn.addEventListener("click", async function () {
@@ -760,13 +773,14 @@ function setupEventListeners() {
       contact_id: document.getElementById("newContactId").value.trim(),
       first_name: document.getElementById("newFirstName").value.trim(),
       last_name: document.getElementById("newLastName").value.trim(),
-      client_id: normalizeCsvList(document.getElementById("newClientId").value),
-      client_name: normalizeCsvList(document.getElementById("newClientName").value),
-      email_address: normalizeCsvList(document.getElementById("newEmail").value),
-      phone: normalizeCsvList(document.getElementById("newPhone").value),
+      client_id: normalizeContactList(document.getElementById("newClientId").value),
+      client_name: normalizeContactList(document.getElementById("newClientName").value),
+      email_address: normalizeContactList(document.getElementById("newEmail").value),
       law_firm_id: document.getElementById("newLawFirmId").value.trim(),
       law_firm_name: document.getElementById("newLawFirmName").value.trim(),
     };
+    const assignments = readProgramAssignments("newProgramAssignments");
+    if (assignments.length) contactData.program_assignments = assignments;
 
     // Validate required fields
     if (!contactData.contact_id || !contactData.first_name || !contactData.last_name) {
@@ -794,9 +808,11 @@ function setupEventListeners() {
     await handleCsvUpload(file);
   });
 
-  // CSV download button
+  // Contact downloads
   const downloadBtn = document.getElementById("downloadBtn");
-  downloadBtn.addEventListener("click", handleCsvDownload);
+  const workbookBtn = document.getElementById("downloadWorkbookBtn");
+  downloadBtn.addEventListener("click", () => handleContactDownload(downloadBtn));
+  workbookBtn.addEventListener("click", () => handleContactDownload(workbookBtn, true));
 
   // Copy output button
   const copyOutputBtn = document.getElementById("copyOutputBtn");

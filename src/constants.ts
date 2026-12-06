@@ -1,5 +1,13 @@
 // Application-wide constants
 
+// Keep the program order used in the contact workbook.
+export const WORKBOOK_PROGRAMS = [
+  "Combat Arms Earplugs",
+  "Eaton Fire Litigation",
+  "LACVA",
+  "Palisades",
+] as const;
+
 // Server Configuration
 export const SERVER_CONFIG = {
   DEFAULT_PORT: 3005,
@@ -24,7 +32,6 @@ export const CSV_CONFIG = {
     CLIENT_ID: "client_id",
     CLIENT_NAME: "client_name",
     EMAIL_ADDRESS: "email_address",
-    PHONE: "phone",
     LAW_FIRM_ID: "law_firm_id",
     LAW_FIRM_NAME: "law_firm_name",
   },
@@ -44,7 +51,6 @@ export const VALIDATION = {
     "client_id",
     "client_name",
     "email_address",
-    "phone",
     "law_firm_id",
     "law_firm_name",
   ] as const,

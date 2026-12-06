@@ -34,3 +34,5 @@ yarn-error.log*
 *.db
 
 notes/
+
+test_data/

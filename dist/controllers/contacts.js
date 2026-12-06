@@ -1,15 +1,19 @@
+import { Brackets } from "typeorm";
 import { Contact } from "../entities/Contact.js";
 import { ResponseBuilder } from "../utils/response.js";
 import { validateContactData } from "../utils/contactValidator.js";
 import { CsvService } from "../services/csvService.js";
 import { PAGINATION, ERROR_MESSAGES, VALIDATION } from "../constants.js";
 import { isPositiveInteger } from "../utils/validation.js";
+import { WorkbookService } from "../services/workbookService.js";
 export class ContactsController {
     dataSource;
     csvService;
+    workbook;
     constructor(dataSource) {
         this.dataSource = dataSource;
         this.csvService = new CsvService(dataSource);
+        this.workbook = new WorkbookService(dataSource);
     }
     /**
      * GET /api/contacts - Fetch contacts with pagination, search, and sorting
@@ -29,24 +33,32 @@ export class ContactsController {
                 : "contact_id";
             const contactRepository = this.dataSource.getRepository(Contact);
             // Build query
-            let queryBuilder = contactRepository.createQueryBuilder("contact");
+            const queryBuilder = contactRepository.createQueryBuilder("contact");
             // Apply search across all columns if search term is provided
             if (search) {
                 const searchParam = `%${search}%`;
-                queryBuilder = queryBuilder
-                    .where("CAST(contact.contact_id AS TEXT) LIKE :search", { search: searchParam })
-                    .orWhere("contact.first_name LIKE :search", { search: searchParam })
-                    .orWhere("contact.last_name LIKE :search", { search: searchParam })
-                    .orWhere("contact.client_id LIKE :search", { search: searchParam })
-                    .orWhere("contact.client_name LIKE :search", { search: searchParam })
-                    .orWhere("contact.email_address LIKE :search", {
-                    search: searchParam,
-                })
-                    .orWhere("contact.phone LIKE :search", { search: searchParam })
-                    .orWhere("CAST(contact.law_firm_id AS TEXT) LIKE :search", { search: searchParam })
-                    .orWhere("contact.law_firm_name LIKE :search", {
-                    search: searchParam,
-                });
+                queryBuilder.andWhere(new Brackets((searchQuery) => {
+                    searchQuery
+                        .where("CAST(contact.contact_id AS TEXT) LIKE :search")
+                        .orWhere("contact.first_name LIKE :search")
+                        .orWhere("contact.last_name LIKE :search")
+                        .orWhere("contact.client_id LIKE :search")
+                        .orWhere("contact.client_name LIKE :search")
+                        .orWhere("contact.email_address LIKE :search")
+                        .orWhere("CAST(contact.law_firm_id AS TEXT) LIKE :search")
+                        .orWhere("contact.law_firm_name LIKE :search")
+                        .orWhere("EXISTS (SELECT 1 FROM json_each(contact.program_assignments) AS assignment " +
+                        "WHERE json_extract(assignment.value, '$.program') LIKE :search " +
+                        "OR json_extract(assignment.value, '$.firm_name') LIKE :search " +
+                        "OR json_extract(assignment.value, '$.firm_ids') LIKE :search)");
+                }), { search: searchParam });
+            }
+            if (req.query.unassigned === "true") {
+                queryBuilder.andWhere(new Brackets((assignmentsQuery) => {
+                    assignmentsQuery
+                        .where("contact.program_assignments IS NULL")
+                        .orWhere("contact.program_assignments = :empty", { empty: "[]" });
+                }));
             }
             // Get total count
             const totalCount = await queryBuilder.getCount();
@@ -55,7 +67,7 @@ export class ContactsController {
                 // Use object notation for safer column reference (prevents SQL injection)
                 const orderByColumn = {};
                 orderByColumn[`contact.${sortField}`] = sortOrder;
-                queryBuilder = queryBuilder.orderBy(orderByColumn);
+                queryBuilder.orderBy(orderByColumn);
             }
             const contacts = await queryBuilder
                 .skip(page * pageSize)
@@ -119,6 +131,18 @@ export class ContactsController {
             else {
                 ResponseBuilder.internalError(res, new Error("An unknown error occurred"));
             }
+        }
+    }
+    async exportWorkbook(_req, res) {
+        try {
+            const result = await this.workbook.exportContacts();
+            res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            res.setHeader("Content-Disposition", 'attachment; filename="Kitty Gray Firms and Contacts.xlsx"');
+            res.setHeader("X-Workbook-Row-Count", String(result.rowCount));
+            res.status(200).send(result.content);
+        }
+        catch (error) {
+            ResponseBuilder.internalError(res, error instanceof Error ? error : undefined);
         }
     }
     /**
@@ -198,7 +222,10 @@ export class ContactsController {
                     });
                 }
                 // Create/update the contact with new data
-                const contact = transactionalEntityManager.create(Contact, contactData);
+                const contact = transactionalEntityManager.create(Contact, {
+                    ...contactData,
+                    program_assignments: contactData.program_assignments ?? existingContact.program_assignments,
+                });
                 await transactionalEntityManager.save(Contact, contact);
             });
             const idChangedText = contactData.contact_id !== contactId

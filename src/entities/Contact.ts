@@ -1,4 +1,5 @@
 import { Entity, PrimaryColumn, Column, Index } from "typeorm";
+import type { ProgramAssignment } from "../types/dto.js";
 
 @Entity("contacts")
 export class Contact {
@@ -27,13 +28,13 @@ export class Contact {
 
   @Index()
   @Column("text", { default: "" })
-  phone: string = "";
-
-  @Index()
-  @Column("text", { default: "" })
   law_firm_id: string = "";
 
   @Index()
   @Column("text", { default: "" })
   law_firm_name: string = "";
+
+  // Program assignments are optional. Existing contacts may have NULL here.
+  @Column("simple-json", { nullable: true })
+  program_assignments!: ProgramAssignment[] | null;
 }

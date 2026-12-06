@@ -26,6 +26,7 @@
             &times;
           </button>
         </div>
+        <p class="form-help">Separate multiple client IDs, client names, and email addresses with semicolons.</p>
         <div class="modal-form-grid">
           <div>
             <label class="form-label" for="updateContactId">Contact ID *</label>
@@ -59,10 +60,6 @@
             <input type="text" id="updateEmail" class="form-input" />
           </div>
           <div>
-            <label class="form-label" for="updatePhone">Phone(s)</label>
-            <input type="tel" id="updatePhone" class="form-input" />
-          </div>
-          <div>
             <label class="form-label" for="updateLawFirmId">Law Firm ID</label>
             <input id="updateLawFirmId" class="form-input" type="text" />
           </div>
@@ -71,6 +68,11 @@
             <input type="text" id="updateLawFirmName" class="form-input" />
           </div>
         </div>
+        <fieldset class="program-assignments" id="updateProgramAssignments">
+          <legend>Program Assignments</legend>
+          <div data-assignment-rows></div>
+          <button type="button" class="btn-secondary btn-small" data-add-assignment>Add Program</button>
+        </fieldset>
         <div class="modal-actions">
           <button class="btn-secondary" onclick="closeUpdateModal()">Cancel</button>
           <button class="btn-success" onclick="saveUpdatedContact()">Save Changes</button>
@@ -93,11 +95,12 @@
 
       <!-- Download Section -->
       <div class="download-section">
-        <h2>Export CSV File</h2>
+        <h2>Export Contacts</h2>
         <div class="file-input-wrapper">
-          <button id="downloadBtn" class="btn-primary">Export</button>
+          <button id="downloadBtn" class="btn-secondary">Export CSV</button>
+          <button id="downloadWorkbookBtn" class="btn-primary">Export Workbook</button>
         </div>
-        <div id="downloadMessage"></div>
+        <div id="downloadMessage" aria-live="polite"></div>
       </div>
 
       <!-- Add New Contact -->
@@ -109,6 +112,7 @@
             Add New Contact
           </h2>
           <div id="addContactForm" class="collapsible-content">
+            <p class="form-help">Separate multiple client IDs, client names, and email addresses with semicolons.</p>
             <div class="form-grid">
               <div class="form-field">
                 <label class="form-label" for="newContactId">Contact ID *</label>
@@ -142,10 +146,6 @@
                 <input type="text" id="newEmail" class="form-input" />
               </div>
               <div class="form-field">
-                <label class="form-label" for="newPhone">Phone(s)</label>
-                <input type="text" id="newPhone" class="form-input" />
-              </div>
-              <div class="form-field">
                 <label class="form-label" for="newLawFirmId">Law Firm ID</label>
                 <input id="newLawFirmId" class="form-input" type="text" />
               </div>
@@ -154,6 +154,11 @@
                 <input type="text" id="newLawFirmName" class="form-input" />
               </div>
             </div>
+            <fieldset class="program-assignments" id="newProgramAssignments">
+              <legend>Program Assignments</legend>
+              <div data-assignment-rows></div>
+              <button type="button" class="btn-secondary btn-small" data-add-assignment>Add Program</button>
+            </fieldset>
             <button id="addContactBtn" class="btn-success btn-large">Add Contact</button>
             <div id="addContactMessage"></div>
           </div>
@@ -173,6 +178,9 @@
           />
           <button id="searchBtn" class="btn-primary ml-10">Search</button>
           <button id="clearSearchBtn" class="btn-secondary ml-5">Clear</button>
+          <label class="assignment-filter">
+            <input id="unassignedFilter" type="checkbox" /> No program assignments
+          </label>
         </div>
         <div id="dataGrid"></div>
       </div>
@@ -278,6 +286,29 @@
       <button id="copyOutputBtn" class="btn-info">Copy to Clipboard</button>
     </div>
 
+    <template id="programAssignmentRow">
+      <div class="program-assignment-row">
+        <label class="form-field">
+          <span class="form-label">Program</span>
+          <select class="form-input" data-assignment-program required>
+            <option value="">Select a program</option>
+            <option>Combat Arms Earplugs</option>
+            <option>Eaton Fire Litigation</option>
+            <option>LACVA</option>
+            <option>Palisades</option>
+          </select>
+        </label>
+        <label class="form-field">
+          <span class="form-label">Firm Name</span>
+          <input class="form-input" type="text" data-assignment-firm maxlength="500" required />
+        </label>
+        <label class="form-field">
+          <span class="form-label">Firm ID(s)</span>
+          <input class="form-input" type="text" data-assignment-ids maxlength="500" required />
+        </label>
+        <button type="button" class="btn-secondary btn-small" data-remove-assignment>Remove</button>
+      </div>
+    </template>
     <script type="module" src="/js/app.js"></script>
   </body>
 </html>

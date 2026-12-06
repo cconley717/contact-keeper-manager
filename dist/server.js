@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DataSource } from "typeorm";
 import { Contact } from "./entities/Contact.js";
+import { RestoreContactPunctuation1796558400000 } from "./migrations/RestoreContactPunctuation.js";
 import { createContactsRouter } from "./routes/contacts.js";
 import { SERVER_CONFIG, CSV_CONFIG } from "./constants.js";
 import { validatePort } from "./utils/validation.js";
@@ -27,6 +28,8 @@ const AppDataSource = new DataSource({
     location: path.join(__dirname, "contacts.db"), // Database in dist folder
     autoSave: true, // Auto-save to disk after changes
     synchronize: true,
+    migrations: [RestoreContactPunctuation1796558400000],
+    migrationsRun: true,
     logging: false,
     entities: [Contact],
 });
